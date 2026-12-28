@@ -34,13 +34,13 @@ sudo passwd fwpanel
 Para usar chave, no Mac:
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/fwpanel_capturame -C firewall-manager
+ssh-keygen -t ed25519 -f ~/.ssh/fwpanel_exemplo -C firewall-manager
 ```
 
 No servidor, instale a chave pública em `/home/fwpanel/.ssh/authorized_keys` no formato de `deploy/authorized_keys.example`. Confirme a host key na primeira conexão manual:
 
 ```bash
-ssh -i ~/.ssh/fwpanel_capturame -p 22 fwpanel@capturame.com.br
+ssh -i ~/.ssh/fwpanel_exemplo -p 22 fwpanel@seu-servidor
 ```
 
 A porta 8787 não deve aparecer no UFW. Se o servidor já estava instalado, copie de novo `deploy/sshd-fwpanel.conf` para `/etc/ssh/sshd_config.d/fwpanel.conf` e recarregue o SSH.
@@ -57,7 +57,7 @@ A chave do agente é o token da API. O instalador gera esse token e imprime `Tok
 sudo awk -F'"' '/apiToken/ {print $4}' /etc/firewall-agent/config.json
 ```
 
-Abra `Asmodeus.xcodeproj`. Cadastre `capturame.com.br`, usuário `fwpanel`, esse token e a autenticação SSH: chave privada ou senha. A senha fica no Keychain. Conecte. O indicador SSH deve ficar **Conectado** e o agente **online** ou **degraded** enquanto o GeoIP ou o dry-run estiverem pendentes.
+Abra `Asmodeus.xcodeproj`. Cadastre o host do servidor, usuário `fwpanel`, esse token e a autenticação SSH: chave privada ou senha. A senha fica no Keychain. Conecte. O indicador SSH deve ficar **Conectado** e o agente **online** ou **degraded** enquanto o GeoIP ou o dry-run estiverem pendentes.
 
 ## 6. Teste em dry-run
 

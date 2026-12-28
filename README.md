@@ -94,13 +94,13 @@ sudo passwd fwpanel
 Chave, no Mac:
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/fwpanel_capturame -C firewall-manager
+ssh-keygen -t ed25519 -f ~/.ssh/fwpanel_exemplo -C firewall-manager
 ```
 
 No servidor, coloque a chave pública em `/home/fwpanel/.ssh/authorized_keys`. Na primeira conexão, confirme a host key:
 
 ```bash
-ssh -i ~/.ssh/fwpanel_capturame -p 22 fwpanel@seu-servidor
+ssh -i ~/.ssh/fwpanel_exemplo -p 22 fwpanel@seu-servidor
 ```
 
 Use a porta SSH real do servidor se ela não for 22. Não abra a porta 8787 no firewall.
