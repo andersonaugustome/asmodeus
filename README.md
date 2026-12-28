@@ -7,7 +7,14 @@ Firewall e mini-WAF em Swift para Apache + Laravel, com agente autônomo no Ubun
 - Assinaturas: `rules-feed/`
 - App: `Asmodeus.xcodeproj`
 
-No Ubuntu, um comando instala o agente:
+No Ubuntu, o instalador pode ser baixado direto:
+
+```bash
+curl -fsSL -o /tmp/install-ubuntu.sh https://raw.githubusercontent.com/andersonaugustome/asmodeus/main/scripts/install-ubuntu.sh
+sudo bash /tmp/install-ubuntu.sh
+```
+
+Se o código já estiver no servidor:
 
 ```bash
 sudo bash scripts/install-ubuntu.sh

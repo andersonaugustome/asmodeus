@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Instalação completa do agente Asmodeus no Ubuntu.
-# Uso, na raiz do repositório:
+# No repositório:
 #   sudo bash scripts/install-ubuntu.sh
+# Baixando só o script:
+#   curl -fsSL -o /tmp/install-ubuntu.sh <url>
+#   sudo bash /tmp/install-ubuntu.sh
 set -euo pipefail
 
 if [[ "${EUID}" -ne 0 ]]; then
@@ -20,7 +23,6 @@ if [[ "${ID}" != "ubuntu" ]]; then
   exit 1
 fi
 
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ARCH="$(uname -m)"
 case "${ARCH}" in
   x86_64|aarch64) ;;
@@ -30,13 +32,93 @@ case "${ARCH}" in
     ;;
 esac
 
-TOKEN="$(openssl rand -hex 24)"
+ASMODEUS_REPO="${ASMODEUS_REPO:-https://github.com/andersonaugustome/asmodeus.git}"
+ASMODEUS_REF="${ASMODEUS_REF:-main}"
+ASMODEUS_SRC_DIR="${ASMODEUS_SRC_DIR:-/opt/asmodeus/src}"
+TOKEN="$(openssl rand -hex 24 2>/dev/null || true)"
 SWIFTLY_HOME_DIR="${SWIFTLY_HOME_DIR:-/opt/asmodeus/swiftly}"
 export SWIFTLY_HOME_DIR
 export PATH="/usr/local/bin:${SWIFTLY_HOME_DIR}/bin:${PATH}"
 
-echo "==> Dependências do sistema"
+is_source_tree() {
+  local dir="$1"
+  [[ -f "${dir}/Package.swift" && -d "${dir}/rules-feed" && -f "${dir}/deploy/config.example.json" && -f "${dir}/deploy/firewall-agent.service" ]]
+}
+
+local_source_root() {
+  local script_path="" script_dir="" parent=""
+  if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+    script_path="$(readlink -f "${BASH_SOURCE[0]}")"
+    script_dir="$(cd "$(dirname "${script_path}")" && pwd)"
+    if is_source_tree "${script_dir}"; then
+      printf '%s\n' "${script_dir}"
+      return
+    fi
+    parent="$(cd "${script_dir}/.." && pwd)"
+    if is_source_tree "${parent}"; then
+      printf '%s\n' "${parent}"
+      return
+    fi
+  fi
+  if is_source_tree "$(pwd)"; then
+    pwd
+  fi
+}
+
+git_auth() {
+  local token="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+  if [[ -n "${token}" ]]; then
+    git -c "http.extraHeader=AUTHORIZATION: bearer ${token}" "$@"
+  else
+    git "$@"
+  fi
+}
+
+fetch_source() {
+  echo "==> Baixando o código do Asmodeus"
+  install -d -m 0755 /opt/asmodeus
+  if [[ -d "${ASMODEUS_SRC_DIR}/.git" ]]; then
+    if ! git_auth -C "${ASMODEUS_SRC_DIR}" fetch --depth 1 origin "${ASMODEUS_REF}"; then
+      echo "Não foi possível atualizar ${ASMODEUS_SRC_DIR}."
+      echo "Se o repositório for privado, exporte GITHUB_TOKEN com permissão de leitura."
+      exit 1
+    fi
+    git -C "${ASMODEUS_SRC_DIR}" checkout -f FETCH_HEAD
+  else
+    rm -rf "${ASMODEUS_SRC_DIR}"
+    if ! git_auth clone --branch "${ASMODEUS_REF}" --depth 1 "${ASMODEUS_REPO}" "${ASMODEUS_SRC_DIR}"; then
+      echo "Não foi possível baixar ${ASMODEUS_REPO}."
+      echo "Se o repositório for privado, exporte GITHUB_TOKEN com permissão de leitura."
+      exit 1
+    fi
+  fi
+  if ! is_source_tree "${ASMODEUS_SRC_DIR}"; then
+    echo "O código baixado está incompleto em ${ASMODEUS_SRC_DIR}."
+    exit 1
+  fi
+}
+
+echo "==> Dependências para obter o instalador"
 apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y \
+  ca-certificates \
+  curl \
+  git \
+  openssl
+
+ROOT_DIR="$(local_source_root || true)"
+if [[ -z "${ROOT_DIR}" ]]; then
+  fetch_source
+  ROOT_DIR="${ASMODEUS_SRC_DIR}"
+else
+  echo "==> Usando o código em ${ROOT_DIR}"
+fi
+
+if [[ -z "${TOKEN}" ]]; then
+  TOKEN="$(openssl rand -hex 24)"
+fi
+
+echo "==> Dependências do sistema"
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
   binutils \
   ca-certificates \

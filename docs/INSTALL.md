@@ -2,13 +2,14 @@
 
 ## 1. Instalar no Ubuntu
 
-Na raiz do repositório, no servidor:
+Baixe só o instalador. Ele obtém o código, instala as dependências, instala o Swift se ainda não existir, compila o agente, cria o serviço `systemd` e sobe em `dry_run`. A API fica somente em `127.0.0.1:8787`.
 
 ```bash
-sudo bash scripts/install-ubuntu.sh
+curl -fsSL -o /tmp/install-ubuntu.sh https://raw.githubusercontent.com/andersonaugustome/asmodeus/main/scripts/install-ubuntu.sh
+sudo bash /tmp/install-ubuntu.sh
 ```
 
-O mesmo instalador também roda com `sudo bash install.sh`. Ele instala as dependências, instala o Swift se ainda não existir, compila o agente, cria o serviço `systemd` e sobe em `dry_run`. A API fica somente em `127.0.0.1:8787`.
+Na raiz do repositório, o mesmo instalador roda com `sudo bash scripts/install-ubuntu.sh` ou `sudo bash install.sh`.
 
 ## 2. GeoIP local
 
