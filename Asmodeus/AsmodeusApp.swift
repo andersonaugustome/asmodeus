@@ -11,7 +11,6 @@ struct AsmodeusApp: App {
                 .environmentObject(model)
                 .frame(minWidth: 1180, minHeight: 760)
                 .background(WindowGlassBackground())
-                .preferredColorScheme(.light)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1380, height: 880)
@@ -21,7 +20,7 @@ struct AsmodeusApp: App {
                 .environmentObject(model)
         } label: {
             Image("MenuBarIcon")
-                .renderingMode(.original)
+                .renderingMode(.template)
                 .resizable()
                 .interpolation(.high)
                 .frame(width: 18, height: 18)

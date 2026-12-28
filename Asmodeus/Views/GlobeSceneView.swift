@@ -4,6 +4,7 @@ import SharedModels
 import SwiftUI
 
 struct GlobeSceneView: NSViewRepresentable {
+    @Environment(\.colorScheme) private var colorScheme
     var events: [AccessEvent]
     var server: ServerLocation?
     var autoRotate: Bool
@@ -16,7 +17,7 @@ struct GlobeSceneView: NSViewRepresentable {
     func makeNSView(context: Context) -> SCNView {
         let view = SCNView()
         view.scene = context.coordinator.scene
-        view.backgroundColor = .white
+        view.backgroundColor = Self.sceneBackground(for: colorScheme)
         view.allowsCameraControl = true
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
@@ -27,8 +28,15 @@ struct GlobeSceneView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: SCNView, context: Context) {
+        let background = Self.sceneBackground(for: colorScheme)
+        view.backgroundColor = background
+        context.coordinator.scene.background.contents = background
         context.coordinator.onSelect = onSelect
         context.coordinator.render(events: events, server: server, autoRotate: autoRotate)
+    }
+
+    private static func sceneBackground(for colorScheme: ColorScheme) -> NSColor {
+        colorScheme == .dark ? NSColor(calibratedWhite: 0.16, alpha: 1) : .white
     }
 
     final class Coordinator: NSObject {
