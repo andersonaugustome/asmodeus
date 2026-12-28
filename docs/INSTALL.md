@@ -17,7 +17,15 @@ Crie uma conta MaxMind, baixe `GeoLite2-City.mmdb` e `GeoLite2-ASN.mmdb` e copie
 
 ## 3. SSH restrito
 
-No Mac:
+O painel autentica por chave ou por senha. O usuário `fwpanel` continua sem TTY e só encaminha `127.0.0.1:8787`.
+
+Para usar senha, defina-a no servidor:
+
+```bash
+sudo passwd fwpanel
+```
+
+Para usar chave, no Mac:
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/fwpanel_capturame -C firewall-manager
@@ -29,7 +37,7 @@ No servidor, instale a chave pública em `/home/fwpanel/.ssh/authorized_keys` no
 ssh -i ~/.ssh/fwpanel_capturame -p 22 fwpanel@capturame.com.br
 ```
 
-A porta 8787 não deve aparecer no UFW.
+A porta 8787 não deve aparecer no UFW. Se o servidor já estava instalado, copie de novo `deploy/sshd-fwpanel.conf` para `/etc/ssh/sshd_config.d/fwpanel.conf` e recarregue o SSH.
 
 ## 4. Repositório de assinaturas
 
@@ -37,7 +45,13 @@ Publique a pasta `rules-feed` em um repositório Git. No painel, informe a URL e
 
 ## 5. Painel macOS
 
-Abra `Asmodeus.xcodeproj`. Cadastre `capturame.com.br`, usuário `fwpanel`, a chave privada e o token de `/etc/firewall-agent/config.json`. Conecte. O indicador SSH deve ficar **Conectado** e o agente **online** ou **degraded** enquanto o GeoIP ou o dry-run estiverem pendentes.
+A chave do agente é o token da API. O instalador gera esse token e imprime `Token da API` no final. Depois, ele pode ser lido no servidor:
+
+```bash
+sudo awk -F'"' '/apiToken/ {print $4}' /etc/firewall-agent/config.json
+```
+
+Abra `Asmodeus.xcodeproj`. Cadastre `capturame.com.br`, usuário `fwpanel`, esse token e a autenticação SSH: chave privada ou senha. A senha fica no Keychain. Conecte. O indicador SSH deve ficar **Conectado** e o agente **online** ou **degraded** enquanto o GeoIP ou o dry-run estiverem pendentes.
 
 ## 6. Teste em dry-run
 

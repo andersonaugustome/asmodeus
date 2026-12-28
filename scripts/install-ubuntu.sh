@@ -38,7 +38,34 @@ ASMODEUS_SRC_DIR="${ASMODEUS_SRC_DIR:-/opt/asmodeus/src}"
 TOKEN="$(openssl rand -hex 24 2>/dev/null || true)"
 SWIFTLY_HOME_DIR="${SWIFTLY_HOME_DIR:-/opt/asmodeus/swiftly}"
 export SWIFTLY_HOME_DIR
-export PATH="/usr/local/bin:${SWIFTLY_HOME_DIR}/bin:${PATH}"
+# swiftly no Linux não deriva o diretório de binários a partir de SWIFTLY_HOME_DIR.
+# Sem SWIFTLY_BIN_DIR, o comando swift fica em $HOME/.local/share/swiftly/bin.
+if [[ -z "${SWIFTLY_BIN_DIR:-}" && ! -f "${SWIFTLY_HOME_DIR}/config.json" && ! -x /root/.local/share/swiftly/bin/swift ]]; then
+  SWIFTLY_BIN_DIR="${SWIFTLY_HOME_DIR}/bin"
+  SWIFTLY_TOOLCHAINS_DIR="${SWIFTLY_TOOLCHAINS_DIR:-${SWIFTLY_HOME_DIR}/toolchains}"
+  export SWIFTLY_BIN_DIR SWIFTLY_TOOLCHAINS_DIR
+fi
+
+expose_swift() {
+  local env_file
+  for env_file in \
+    "${SWIFTLY_HOME_DIR}/env.sh" \
+    /root/.local/share/swiftly/env.sh \
+    "${HOME}/.local/share/swiftly/env.sh"
+  do
+    if [[ -f "${env_file}" ]]; then
+      # shellcheck disable=SC1090
+      . "${env_file}"
+    fi
+  done
+  export PATH="/usr/local/bin:${SWIFTLY_HOME_DIR}/bin:/root/.local/share/swiftly/bin:${HOME}/.local/share/swiftly/bin:${PATH}"
+  if [[ -n "${SWIFTLY_BIN_DIR:-}" ]]; then
+    export PATH="${SWIFTLY_BIN_DIR}:${PATH}"
+  fi
+  hash -r
+}
+
+expose_swift
 
 is_source_tree() {
   local dir="$1"
@@ -142,14 +169,28 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
   zip \
   zlib1g-dev
 
-if apt-cache show libgcc-13-dev >/dev/null 2>&1; then
-  DEBIAN_FRONTEND=noninteractive apt-get install -y libgcc-13-dev libstdc++-13-dev
-elif apt-cache show libgcc-14-dev >/dev/null 2>&1; then
-  DEBIAN_FRONTEND=noninteractive apt-get install -y libgcc-14-dev libstdc++-14-dev
-fi
+case "${VERSION_ID}" in
+  22.04)
+    DEBIAN_FRONTEND=noninteractive apt-get install -y libgcc-11-dev libstdc++-11-dev
+    ;;
+  24.04)
+    DEBIAN_FRONTEND=noninteractive apt-get install -y libgcc-13-dev libstdc++-13-dev
+    ;;
+  26.04)
+    DEBIAN_FRONTEND=noninteractive apt-get install -y libgcc-15-dev libstdc++-15-dev
+    ;;
+  *)
+    if apt-cache show libgcc-13-dev >/dev/null 2>&1; then
+      DEBIAN_FRONTEND=noninteractive apt-get install -y libgcc-13-dev libstdc++-13-dev
+    elif apt-cache show libgcc-11-dev >/dev/null 2>&1; then
+      DEBIAN_FRONTEND=noninteractive apt-get install -y libgcc-11-dev libstdc++-11-dev
+    fi
+    ;;
+esac
 
 install_swift_if_needed() {
-  if command -v swift >/dev/null 2>&1; then
+  expose_swift
+  if command -v swift >/dev/null 2>&1 && swift --version >/dev/null 2>&1; then
     echo "==> Swift já instalado: $(swift --version | head -n 1)"
     return
   fi
@@ -166,13 +207,15 @@ install_swift_if_needed() {
   fi
   rm -rf "${work}"
 
-  if [[ -f "${SWIFTLY_HOME_DIR}/env.sh" ]]; then
-    # shellcheck disable=SC1091
-    . "${SWIFTLY_HOME_DIR}/env.sh"
-  fi
-  hash -r
+  expose_swift
   if ! command -v swift >/dev/null 2>&1; then
     echo "Swift não ficou disponível depois da instalação."
+    echo "Procure o comando em ${SWIFTLY_HOME_DIR}/bin ou /root/.local/share/swiftly/bin."
+    exit 1
+  fi
+  if ! swift --version >/dev/null 2>&1; then
+    echo "O comando swift foi encontrado, mas não executou."
+    swift --version || true
     exit 1
   fi
   echo "==> $(swift --version | head -n 1)"
@@ -241,4 +284,4 @@ echo
 echo "Asmodeus instalado em dry-run, escutando somente 127.0.0.1:8787."
 echo "Token da API: $(python3 -c 'import json; print(json.load(open("/etc/firewall-agent/config.json"))["apiToken"])' 2>/dev/null || awk -F'"' '/apiToken/ {print $4}' /etc/firewall-agent/config.json)"
 echo "GeoIP: copie GeoLite2-City.mmdb e GeoLite2-ASN.mmdb para /var/lib/firewall-agent/ e reinicie o serviço."
-echo "Painel: cadastre a chave pública em /home/fwpanel/.ssh/authorized_keys."
+echo "Painel: use a chave pública em /home/fwpanel/.ssh/authorized_keys ou defina uma senha com: passwd fwpanel"
