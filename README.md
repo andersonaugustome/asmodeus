@@ -22,7 +22,7 @@ Centro de operação: requisições, bloqueios, bans ativos, modo, mapa de orige
 
 Cada acesso recente, com IP, rota, regra e ação. Use os filtros do globo quando quiser ver só ataques ou só bloqueios.
 
-![Live Feed](docs/images/live-feed.png)
+![Live Feed](docs/images/feed.png)
 
 ### IPs
 
