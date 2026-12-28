@@ -46,8 +46,39 @@ if [[ -z "${SWIFTLY_BIN_DIR:-}" && ! -f "${SWIFTLY_HOME_DIR}/config.json" && ! -
   export SWIFTLY_BIN_DIR SWIFTLY_TOOLCHAINS_DIR
 fi
 
+find_swift_bin() {
+  local candidate dir
+  for candidate in \
+    "${SWIFTLY_BIN_DIR:-}/swift" \
+    "${SWIFTLY_HOME_DIR}/bin/swift" \
+    /root/.local/share/swiftly/bin/swift \
+    "${HOME}/.local/share/swiftly/bin/swift"
+  do
+    if [[ "${candidate}" != "/swift" && -x "${candidate}" ]]; then
+      printf '%s\n' "${candidate}"
+      return 0
+    fi
+  done
+
+  # O swiftly pode instalar o compilador no toolchain sem deixar o atalho swift no PATH.
+  for dir in \
+    "${SWIFTLY_TOOLCHAINS_DIR:-}" \
+    "${SWIFTLY_HOME_DIR}/toolchains" \
+    /root/.local/share/swiftly/toolchains \
+    "${HOME}/.local/share/swiftly/toolchains"
+  do
+    [[ -n "${dir}" && -d "${dir}" ]] || continue
+    candidate="$(find "${dir}" -path '*/usr/bin/swift' -type f -executable 2>/dev/null | sort | tail -n 1)"
+    if [[ -n "${candidate}" && -x "${candidate}" ]]; then
+      printf '%s\n' "${candidate}"
+      return 0
+    fi
+  done
+  return 1
+}
+
 expose_swift() {
-  local env_file
+  local env_file swift_bin
   for env_file in \
     "${SWIFTLY_HOME_DIR}/env.sh" \
     /root/.local/share/swiftly/env.sh \
@@ -61,6 +92,9 @@ expose_swift() {
   export PATH="/usr/local/bin:${SWIFTLY_HOME_DIR}/bin:/root/.local/share/swiftly/bin:${HOME}/.local/share/swiftly/bin:${PATH}"
   if [[ -n "${SWIFTLY_BIN_DIR:-}" ]]; then
     export PATH="${SWIFTLY_BIN_DIR}:${PATH}"
+  fi
+  if swift_bin="$(find_swift_bin)"; then
+    export PATH="$(dirname "${swift_bin}"):${PATH}"
   fi
   hash -r
 }
@@ -189,14 +223,15 @@ case "${VERSION_ID}" in
 esac
 
 install_swift_if_needed() {
+  local swift_bin=""
   expose_swift
-  if command -v swift >/dev/null 2>&1 && swift --version >/dev/null 2>&1; then
-    echo "==> Swift já instalado: $(swift --version | head -n 1)"
+  if swift_bin="$(find_swift_bin)" && "${swift_bin}" --version >/dev/null 2>&1; then
+    echo "==> Swift já instalado: $("${swift_bin}" --version | head -n 1)"
     return
   fi
 
   echo "==> Instalando o toolchain Swift com swiftly"
-  local work
+  local work swiftly_bin=""
   work="$(mktemp -d)"
   curl -fsSL -o "${work}/swiftly.tar.gz" "https://download.swift.org/swiftly/linux/swiftly-${ARCH}.tar.gz"
   tar -xzf "${work}/swiftly.tar.gz" -C "${work}"
@@ -208,17 +243,35 @@ install_swift_if_needed() {
   rm -rf "${work}"
 
   expose_swift
-  if ! command -v swift >/dev/null 2>&1; then
+  if ! swift_bin="$(find_swift_bin)"; then
+    for swiftly_bin in \
+      /root/.local/share/swiftly/bin/swiftly \
+      "${SWIFTLY_HOME_DIR}/bin/swiftly" \
+      "${HOME}/.local/share/swiftly/bin/swiftly"
+    do
+      if [[ -x "${swiftly_bin}" ]]; then
+        echo "==> Instalando o toolchain com ${swiftly_bin}"
+        "${swiftly_bin}" install latest --use
+        break
+      fi
+    done
+    expose_swift
+  fi
+
+  if ! swift_bin="$(find_swift_bin)"; then
     echo "Swift não ficou disponível depois da instalação."
-    echo "Procure o comando em ${SWIFTLY_HOME_DIR}/bin ou /root/.local/share/swiftly/bin."
+    echo "Binários encontrados:"
+    find /root/.local/share/swiftly "${SWIFTLY_HOME_DIR}" /opt/asmodeus -name swift -o -name swiftly 2>/dev/null | head -n 40 || true
     exit 1
   fi
-  if ! swift --version >/dev/null 2>&1; then
-    echo "O comando swift foi encontrado, mas não executou."
-    swift --version || true
+  if ! "${swift_bin}" --version >/dev/null 2>&1; then
+    echo "O comando swift foi encontrado em ${swift_bin}, mas não executou."
+    "${swift_bin}" --version || true
     exit 1
   fi
-  echo "==> $(swift --version | head -n 1)"
+  export PATH="$(dirname "${swift_bin}"):${PATH}"
+  hash -r
+  echo "==> $("${swift_bin}" --version | head -n 1)"
 }
 
 install_swift_if_needed
