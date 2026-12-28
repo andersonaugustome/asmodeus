@@ -16,6 +16,7 @@ struct RuleSnapshot: Sendable {
     var rules: [DetectionRule]
     var signatures: [Signature]
     var whitelist: [WhitelistEntry]
+    var allowedCountries: [CountryAllow]
     var settings: AgentSettings
 }
 
@@ -23,7 +24,8 @@ struct DetectionEngine: Sendable {
     func evaluate(
         access: ParsedAccess,
         snapshot: RuleSnapshot,
-        limiter: RateLimiter
+        limiter: RateLimiter,
+        countryCode: String? = nil
     ) async -> DetectionDecision {
         if snapshot.whitelist.contains(where: { IPAddress.contains(cidr: $0.cidr, ip: access.ip) }) {
             return DetectionDecision(
@@ -38,12 +40,40 @@ struct DetectionEngine: Sendable {
             )
         }
 
-        await limiter.recordHit(key: "ip:\(access.ip)")
-        await limiter.recordHit(key: "iproute:\(access.ip):\(access.path)")
+        if !snapshot.allowedCountries.isEmpty {
+            let code = countryCode?.uppercased()
+            let permitted = code.flatMap { value in
+                snapshot.allowedCountries.first(where: { $0.countryCode == value })
+            }
+            if permitted == nil {
+                let label = code ?? "desconhecido"
+                return applyMode(
+                    DetectionDecision(
+                        kind: .attack,
+                        severity: .high,
+                        action: .tempBan,
+                        ruleID: "country.\(label)",
+                        signatureID: nil,
+                        category: nil,
+                        reason: "País fora da lista permitida: \(label)",
+                        banSeconds: snapshot.settings.defaultTempBanSeconds
+                    ),
+                    settings: snapshot.settings
+                )
+            }
+        }
+
+        let sshAttempt = access.source == "auth.log"
+        if !sshAttempt {
+            await limiter.recordHit(key: "ip:\(access.ip)")
+            await limiter.recordHit(key: "iproute:\(access.ip):\(access.path)")
+        }
 
         var best: DetectionDecision?
 
         for rule in snapshot.rules where rule.enabled {
+            if sshAttempt && rule.id != "brute.ssh" { continue }
+            if !sshAttempt && rule.id == "brute.ssh" { continue }
             if isExcepted(rule, access: access) { continue }
             if let decision = await evaluate(rule: rule, access: access, snapshot: snapshot, limiter: limiter) {
                 best = stronger(best, decision)

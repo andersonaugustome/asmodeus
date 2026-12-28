@@ -16,7 +16,7 @@ struct RootView: View {
             }
         } detail: {
             ZStack {
-                Palette.ink.opacity(0.35).ignoresSafeArea()
+                Palette.paper.ignoresSafeArea()
                 detail
                     .padding(18)
             }
@@ -52,13 +52,13 @@ struct RootView: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(Palette.cyan.opacity(0.8))
+                .tint(Palette.ink)
             }
-            if let error = model.lastError {
+            if let error = model.lastError ?? model.tunnelState.detail {
                 Text(error)
                     .font(.caption2)
                     .foregroundStyle(Palette.magenta)
-                    .lineLimit(3)
+                    .lineLimit(4)
             }
         }
     }
@@ -82,6 +82,9 @@ struct MenuBarStatusView: View {
             Text("SSH \(model.tunnelState.label)")
             Text("Bloqueios hoje: \(model.status?.blockedToday ?? 0)")
                 .font(.system(.body, design: .monospaced))
+            Text(resourceLine)
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(.secondary)
             Button(model.tunnelState == .connected ? "Desconectar" : "Conectar") {
                 if model.tunnelState == .connected {
                     model.disconnect()
@@ -92,5 +95,10 @@ struct MenuBarStatusView: View {
         }
         .padding(12)
         .frame(width: 240)
+    }
+
+    private var resourceLine: String {
+        guard let resources = model.status?.resources else { return "CPU — · Memória —" }
+        return String(format: "CPU %.1f%% · Memória %.1f%%", resources.cpuPercent, resources.memoryPercent)
     }
 }

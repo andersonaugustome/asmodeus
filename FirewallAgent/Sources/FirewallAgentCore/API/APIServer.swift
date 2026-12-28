@@ -26,6 +26,7 @@ enum APIServer {
         }
 
         router.add(middleware: BearerAuthMiddleware(token: token))
+        router.add(middleware: AgentErrorMiddleware())
 
         router.get("/v1/status") { _, _ -> ServerStatus in
             await runtime.status()
@@ -63,6 +64,18 @@ enum APIServer {
         router.delete("/v1/whitelist/{id}") { _, context -> HTTPResponse.Status in
             guard let id = context.parameters.get("id") else { throw HTTPError(.badRequest, message: "id ausente") }
             try await runtime.removeWhitelist(id: id)
+            return .noContent
+        }
+        router.get("/v1/country-allows") { _, _ -> [CountryAllow] in
+            await runtime.listAllowedCountries()
+        }
+        router.post("/v1/country-allows") { request, context -> CountryAllow in
+            let body = try await request.decode(as: CountryAllowRequest.self, context: context)
+            return try await runtime.addAllowedCountry(body)
+        }
+        router.delete("/v1/country-allows/{id}") { _, context -> HTTPResponse.Status in
+            guard let id = context.parameters.get("id") else { throw HTTPError(.badRequest, message: "id ausente") }
+            try await runtime.removeAllowedCountry(id: id)
             return .noContent
         }
         router.get("/v1/rules") { _, _ -> [DetectionRule] in
@@ -146,6 +159,23 @@ enum APIServer {
     }
 }
 
+struct AgentErrorMiddleware<Context: RequestContext>: RouterMiddleware {
+    func handle(_ request: Request, context: Context, next: (Request, Context) async throws -> Response) async throws -> Response {
+        do {
+            return try await next(request, context)
+        } catch let error as AgentError {
+            let status: HTTPResponse.Status
+            switch error {
+            case .notFound:
+                status = .notFound
+            case .rejected, .invalidConfiguration, .publicBindForbidden, .feed:
+                status = .badRequest
+            }
+            throw HTTPError(status, message: error.description)
+        }
+    }
+}
+
 struct BearerAuthMiddleware<Context: RequestContext>: RouterMiddleware {
     let token: String
 
@@ -168,6 +198,7 @@ extension EventPage: ResponseEncodable {}
 extension MetricsResponse: ResponseEncodable {}
 extension BanRecord: ResponseEncodable {}
 extension WhitelistEntry: ResponseEncodable {}
+extension CountryAllow: ResponseEncodable {}
 extension DetectionRule: ResponseEncodable {}
 extension AgentSettings: ResponseEncodable {}
 extension Signature: ResponseEncodable {}

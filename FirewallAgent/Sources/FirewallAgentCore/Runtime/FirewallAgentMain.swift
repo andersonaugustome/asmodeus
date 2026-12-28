@@ -15,8 +15,10 @@ public enum FirewallAgentMain {
 
         let accessTailer = LogTailer(path: configuration.accessLogPath, database: database)
         let errorTailer = LogTailer(path: configuration.errorLogPath, database: database)
+        let authTailer = LogTailer(path: configuration.resolvedAuthLogPath, database: database)
         await accessTailer.startFromPersistedOrEnd()
         await errorTailer.startFromPersistedOrEnd()
+        await authTailer.startFromPersistedOrEnd()
 
         let logger = Logger(label: "firewall-agent")
         logger.info("firewall-agent online em \(configuration.bindHost):\(configuration.port) modo \(configuration.operatingMode.rawValue)")
@@ -45,6 +47,15 @@ public enum FirewallAgentMain {
             }
             group.addTask {
                 while !Task.isCancelled {
+                    let lines = await authTailer.readNewLines()
+                    for line in lines {
+                        await runtime.handle(line: line, source: "auth.log")
+                    }
+                    try await Task.sleep(for: .milliseconds(500))
+                }
+            }
+            group.addTask {
+                while !Task.isCancelled {
                     await runtime.expireBans()
                     let status = await runtime.status()
                     await hub.publish(StreamMessage(type: .status, status: status))
@@ -54,7 +65,7 @@ public enum FirewallAgentMain {
             group.addTask {
                 while !Task.isCancelled {
                     let status = await runtime.status()
-                    let interval = max(300, status.settings.feedSyncIntervalSeconds)
+                    let interval = max(60, status.settings.feedSyncIntervalSeconds)
                     try await Task.sleep(for: .seconds(interval))
                     let feed = await runtime.feedConfiguration()
                     if !feed.repositoryURL.isEmpty {

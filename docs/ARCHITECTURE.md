@@ -16,21 +16,21 @@ Mac (Asmodeus)
 
 A API recusa qualquer bind diferente de `127.0.0.1` ou `::1`. O UFW não abre a porta 8787. O usuário `fwpanel` só pode encaminhar `127.0.0.1:8787`.
 
-O app guarda o token da API e a passphrase da chave no Keychain. A verificação de host usa o `known_hosts` do sistema (`StrictHostKeyChecking=yes`).
+O app guarda no Keychain o token da API, a passphrase da chave e a senha SSH. O painel autentica o túnel por chave ou por senha. A verificação de host usa o `known_hosts` do sistema (`StrictHostKeyChecking=yes`). O usuário `fwpanel` aceita chave pública e senha, e continua limitado ao encaminhamento de `127.0.0.1:8787`.
 
 ## Pipeline de um acesso
 
-1. O tailer acompanha `access.log` e `error.log`, reabrindo o arquivo quando o inode muda ou o tamanho diminui (`logrotate`).
+1. O tailer acompanha `access.log`, `error.log` e `auth.log`, reabrindo o arquivo quando o inode muda ou o tamanho diminui (`logrotate`). Falha de senha, chave pública ou excesso de tentativas no SSH entra na regra de erros de login.
 2. O parser extrai IP, rota, status e User-Agent.
 3. O GeoIP resolve país, cidade, coordenadas e ASN nas bases GeoLite2 locais, com cache em memória.
-4. O motor avalia whitelist, rate limit, brute force, rajada de status e assinaturas.
+4. O motor avalia whitelist, países permitidos, rate limit, brute force, rajada de status e assinaturas. Com a lista de países vazia, não há filtro por país. Com países na lista, um IP de país fora dela, ou sem país no GeoIP, entra em ban temporário, salvo se o IP estiver na whitelist.
 5. Em `dry_run`, a ação de ban vira alerta. Em `active`, o `nftables` insere o IP no set temporário ou permanente.
-6. O evento vai para o SQLite e para o WebSocket `/v1/stream`.
+6. O evento vai para o SQLite e para o WebSocket `/v1/stream`. O painel também recarrega status, eventos, bans e métricas a cada 60 segundos. O status inclui uso de CPU e memória do servidor.
 7. O globo 3D desenha o arco da origem até a coordenada configurada do servidor.
 
 ## Feed Git
 
-O repositório `rules-feed` publica `manifest.json` e arquivos por categoria. O agente clona ou atualiza um staging, valida schema e regex, e só então troca o checkout ativo. Falha de validação mantém o feed anterior.
+O repositório `rules-feed` publica `manifest.json` e arquivos por categoria. O agente clona ou atualiza um staging, valida schema e regex, e só então troca o checkout ativo. Falha de validação mantém o feed anterior. Com URL configurada, a sincronização ocorre a cada 60 segundos.
 
 Assinaturas do Git ficam em `signatures_feed`. Personalizações do painel ficam em `signatures_local` e `signature_overrides`. Um pull não apaga overrides.
 

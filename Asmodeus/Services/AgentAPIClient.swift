@@ -46,6 +46,18 @@ struct AgentAPIClient: Sendable {
         try await sendEmpty("/v1/whitelist/\(id)", method: "DELETE")
     }
 
+    func allowedCountries() async throws -> [CountryAllow] {
+        try await get("/v1/country-allows")
+    }
+
+    func addAllowedCountry(_ request: CountryAllowRequest) async throws -> CountryAllow {
+        try await send("/v1/country-allows", method: "POST", body: request)
+    }
+
+    func removeAllowedCountry(id: String) async throws {
+        try await sendEmpty("/v1/country-allows/\(id)", method: "DELETE")
+    }
+
     func rules() async throws -> [DetectionRule] {
         try await get("/v1/rules")
     }

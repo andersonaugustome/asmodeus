@@ -50,6 +50,12 @@ actor AgentDatabase {
                 created_at REAL NOT NULL,
                 system INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS allowed_countries (
+                id TEXT PRIMARY KEY,
+                country_code TEXT NOT NULL UNIQUE,
+                note TEXT NOT NULL,
+                created_at REAL NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS bans (
                 id TEXT PRIMARY KEY,
                 ip TEXT NOT NULL,
@@ -196,6 +202,42 @@ actor AgentDatabase {
         }
         try queue.write { db in
             try db.execute(sql: "DELETE FROM whitelist WHERE id = ?", arguments: [id])
+        }
+        return entry
+    }
+
+    func allowedCountries() throws -> [CountryAllow] {
+        try queue.read { db in
+            let rows = try Row.fetchAll(db, sql: "SELECT id, country_code, note, created_at FROM allowed_countries ORDER BY country_code")
+            return rows.map { row in
+                CountryAllow(
+                    id: row["id"],
+                    countryCode: row["country_code"],
+                    note: row["note"],
+                    createdAt: Date(timeIntervalSince1970: row["created_at"])
+                )
+            }
+        }
+    }
+
+    func saveAllowedCountry(_ entry: CountryAllow) throws {
+        try queue.write { db in
+            try db.execute(
+                sql: """
+                INSERT INTO allowed_countries(id, country_code, note, created_at)
+                VALUES(?, ?, ?, ?)
+                ON CONFLICT(country_code) DO UPDATE SET note = excluded.note
+                """,
+                arguments: [entry.id, entry.countryCode, entry.note, entry.createdAt.timeIntervalSince1970]
+            )
+        }
+    }
+
+    func deleteAllowedCountry(id: String) throws -> CountryAllow? {
+        let entries = try allowedCountries()
+        guard let entry = entries.first(where: { $0.id == id }) else { return nil }
+        try queue.write { db in
+            try db.execute(sql: "DELETE FROM allowed_countries WHERE id = ?", arguments: [id])
         }
         return entry
     }

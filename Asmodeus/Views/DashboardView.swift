@@ -33,28 +33,54 @@ struct DashboardView: View {
             }
             .pickerStyle(.segmented)
             .frame(width: 280)
-            Picker("Janela", selection: $model.timeWindow) {
-                ForEach(TimeWindow.allCases) { window in
-                    Text(window.rawValue).tag(window)
-                }
-            }
-            .frame(width: 120)
             Toggle("Auto-rotação", isOn: $model.autoRotate)
                 .toggleStyle(.switch)
         }
     }
 
     private var metricRow: some View {
-        HStack(spacing: 12) {
-            metric("Requisições hoje", "\(model.status?.requestsToday ?? 0)", Palette.cyan)
-            metric("Bloqueios hoje", "\(model.status?.blockedToday ?? 0)", Palette.magenta)
-            metric("Bans ativos", "\(model.status?.activeBans ?? 0)", Palette.amber)
-            metric("Feed", model.status?.feed.lastCommit?.prefix(8).description ?? "—", Palette.cyan)
-            metric("Modo", model.status?.operatingMode.rawValue ?? "—", model.status?.operatingMode == .active ? Palette.magenta : Palette.amber)
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                metric("Requisições hoje", "\(model.status?.requestsToday ?? 0)", Palette.cyan)
+                metric("Bloqueios hoje", "\(model.status?.blockedToday ?? 0)", Palette.magenta)
+                metric("Bans ativos", "\(model.status?.activeBans ?? 0)", Palette.amber)
+                metric("Feed", model.status?.feed.lastCommit?.prefix(8).description ?? "—", Palette.cyan)
+                metric("Modo", model.status?.operatingMode.rawValue ?? "—", model.status?.operatingMode == .active ? Palette.magenta : Palette.amber)
+            }
+            HStack(spacing: 12) {
+                metric("CPU", cpuValue, loadColor(model.status?.resources?.cpuPercent), detail: "uso do servidor")
+                metric("Memória", memoryValue, loadColor(model.status?.resources?.memoryPercent), detail: memoryDetail)
+            }
         }
     }
 
-    private func metric(_ title: String, _ value: String, _ color: Color) -> some View {
+    private var cpuValue: String {
+        guard let cpu = model.status?.resources?.cpuPercent else { return "—" }
+        return String(format: "%.1f%%", cpu)
+    }
+
+    private var memoryValue: String {
+        guard let memory = model.status?.resources?.memoryPercent else { return "—" }
+        return String(format: "%.1f%%", memory)
+    }
+
+    private var memoryDetail: String {
+        guard let resources = model.status?.resources else { return "aguardando leitura" }
+        return "\(Self.gigabytes(resources.memoryUsedBytes)) / \(Self.gigabytes(resources.memoryTotalBytes))"
+    }
+
+    private func loadColor(_ percent: Double?) -> Color {
+        guard let percent else { return Palette.cyan }
+        if percent >= 90 { return Palette.magenta }
+        if percent >= 75 { return Palette.amber }
+        return Palette.cyan
+    }
+
+    private static func gigabytes(_ bytes: UInt64) -> String {
+        String(format: "%.1f GB", Double(bytes) / 1_073_741_824)
+    }
+
+    private func metric(_ title: String, _ value: String, _ color: Color, detail: String? = nil) -> some View {
         GlassCard {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title.uppercased())
@@ -63,6 +89,11 @@ struct DashboardView: View {
                 Text(value)
                     .font(.system(.title2, design: .monospaced).weight(.semibold))
                     .foregroundStyle(color)
+                if let detail {
+                    Text(detail)
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -79,8 +110,10 @@ struct DashboardView: View {
                     model.selectedEvent = event
                 }
                 .frame(minHeight: 460)
-                Text(model.status?.geoDatabaseLoaded == true ? "GeoIP local" : "GeoIP aguardando GeoLite2")
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                Text(model.status?.geoDatabaseLoaded == true ? "Mapa-múndi · GeoIP local" : "Mapa-múndi · GeoIP aguardando GeoLite2")
                     .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(Palette.ink)
                     .padding(8)
             }
         }

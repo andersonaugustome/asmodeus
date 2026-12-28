@@ -45,6 +45,7 @@ public struct ServerStatus: Codable, Sendable {
     public var serverLocation: ServerLocation
     public var degradedReasons: [String]
     public var settings: AgentSettings
+    public var resources: HostResources?
 
     public init(
         health: AgentHealth,
@@ -65,7 +66,8 @@ public struct ServerStatus: Codable, Sendable {
         lastEventAt: Date?,
         serverLocation: ServerLocation,
         degradedReasons: [String],
-        settings: AgentSettings
+        settings: AgentSettings,
+        resources: HostResources? = nil
     ) {
         self.health = health
         self.hostname = hostname
@@ -86,6 +88,21 @@ public struct ServerStatus: Codable, Sendable {
         self.serverLocation = serverLocation
         self.degradedReasons = degradedReasons
         self.settings = settings
+        self.resources = resources
+    }
+}
+
+public struct HostResources: Codable, Sendable, Hashable {
+    public var cpuPercent: Double
+    public var memoryUsedBytes: UInt64
+    public var memoryTotalBytes: UInt64
+    public var memoryPercent: Double
+
+    public init(cpuPercent: Double, memoryUsedBytes: UInt64, memoryTotalBytes: UInt64, memoryPercent: Double) {
+        self.cpuPercent = cpuPercent
+        self.memoryUsedBytes = memoryUsedBytes
+        self.memoryTotalBytes = memoryTotalBytes
+        self.memoryPercent = memoryPercent
     }
 }
 
@@ -150,6 +167,30 @@ public struct BanRequest: Codable, Sendable {
         self.kind = kind
         self.seconds = seconds
         self.reason = reason
+    }
+}
+
+public struct CountryAllow: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var countryCode: String
+    public var note: String
+    public var createdAt: Date
+
+    public init(id: String = UUID().uuidString, countryCode: String, note: String, createdAt: Date = Date()) {
+        self.id = id
+        self.countryCode = countryCode
+        self.note = note
+        self.createdAt = createdAt
+    }
+}
+
+public struct CountryAllowRequest: Codable, Sendable {
+    public var countryCode: String
+    public var note: String
+
+    public init(countryCode: String, note: String) {
+        self.countryCode = countryCode
+        self.note = note
     }
 }
 

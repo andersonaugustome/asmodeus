@@ -8,14 +8,14 @@ final class SSHTunnelController: ObservableObject {
 
     private var process: Process?
     private var profile: ServerProfile?
-    private var passphrase: String?
+    private var secret: String?
     private var shouldRun = false
     private var reconnectTask: Task<Void, Never>?
     private var askPassURL: URL?
 
-    func connect(profile: ServerProfile, passphrase: String?) {
+    func connect(profile: ServerProfile, secret: String?) {
         self.profile = profile
-        self.passphrase = passphrase
+        self.secret = secret
         shouldRun = true
         startProcess(reconnecting: false)
     }
@@ -40,22 +40,10 @@ final class SSHTunnelController: ObservableObject {
             localPort = port
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-            process.arguments = [
-                "-N",
-                "-o", "ExitOnForwardFailure=yes",
-                "-o", "ServerAliveInterval=15",
-                "-o", "ServerAliveCountMax=3",
-                "-o", "StrictHostKeyChecking=yes",
-                "-o", "IdentitiesOnly=yes",
-                "-o", "BatchMode=\(passphrase == nil || passphrase?.isEmpty == true ? "yes" : "no")",
-                "-i", profile.privateKeyPath,
-                "-p", String(profile.sshPort),
-                "-L", "127.0.0.1:\(port):127.0.0.1:\(profile.remoteAgentPort)",
-                "\(profile.username)@\(profile.host)"
-            ]
+            process.arguments = sshArguments(profile: profile, localPort: port)
             var environment = ProcessInfo.processInfo.environment
-            if let passphrase, !passphrase.isEmpty {
-                let askPass = try writeAskPass(passphrase: passphrase)
+            if usesAskPass {
+                let askPass = try writeAskPass(secret: secret ?? "")
                 environment["SSH_ASKPASS"] = askPass.path
                 environment["SSH_ASKPASS_REQUIRE"] = "force"
                 environment["DISPLAY"] = "localhost:0"
@@ -74,7 +62,6 @@ final class SSHTunnelController: ObservableObject {
             try process.run()
             self.process = process
             Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(700))
                 await self?.confirmIfAlive(port: port)
             }
         } catch {
@@ -84,20 +71,23 @@ final class SSHTunnelController: ObservableObject {
     }
 
     private func confirmIfAlive(port: Int) async {
-        guard process?.isRunning == true else { return }
         var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/health")!)
         request.timeoutInterval = 2
-        do {
-            let (_, response) = try await URLSession.shared.data(for: request)
-            if let http = response as? HTTPURLResponse, http.statusCode == 200 {
-                state = .connected
-            } else {
-                state = .failed("O túnel abriu, mas o agente não respondeu em 127.0.0.1")
+        for _ in 0..<16 {
+            guard process?.isRunning == true else { return }
+            do {
+                let (_, response) = try await URLSession.shared.data(for: request)
+                if let http = response as? HTTPURLResponse, http.statusCode == 200 {
+                    state = .connected
+                    return
+                }
+            } catch {
+                // A autenticação por senha pode levar alguns segundos até o túnel aceitar conexões.
             }
-        } catch {
-            if process?.isRunning == true {
-                state = .failed("Túnel SSH ativo, agente local indisponível")
-            }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        if process?.isRunning == true {
+            state = .failed("Túnel SSH ativo, agente local indisponível")
         }
     }
 
@@ -110,6 +100,10 @@ final class SSHTunnelController: ObservableObject {
         }
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         state = .failed(trimmed.isEmpty ? "SSH encerrou com status \(status)" : trimmed)
+        if Self.isAuthenticationFailure(trimmed) {
+            shouldRun = false
+            return
+        }
         scheduleReconnect()
     }
 
@@ -123,10 +117,61 @@ final class SSHTunnelController: ObservableObject {
         }
     }
 
-    private func writeAskPass(passphrase: String) throws -> URL {
+    private var usesAskPass: Bool {
+        guard let profile else { return false }
+        switch profile.authMethod {
+        case .password:
+            return true
+        case .key:
+            return !(secret ?? "").isEmpty
+        }
+    }
+
+    private func sshArguments(profile: ServerProfile, localPort: Int) -> [String] {
+        var arguments = [
+            "-N",
+            "-o", "ExitOnForwardFailure=yes",
+            "-o", "ServerAliveInterval=15",
+            "-o", "ServerAliveCountMax=3",
+            "-o", "StrictHostKeyChecking=yes",
+            "-o", "NumberOfPasswordPrompts=1"
+        ]
+        switch profile.authMethod {
+        case .key:
+            arguments += [
+                "-o", "IdentitiesOnly=yes",
+                "-o", "BatchMode=\(usesAskPass ? "no" : "yes")",
+                "-o", "PreferredAuthentications=publickey",
+                "-i", profile.privateKeyPath
+            ]
+        case .password:
+            arguments += [
+                "-o", "BatchMode=no",
+                "-o", "PubkeyAuthentication=no",
+                "-o", "PreferredAuthentications=keyboard-interactive,password",
+                "-o", "KbdInteractiveAuthentication=yes",
+                "-o", "PasswordAuthentication=yes"
+            ]
+        }
+        arguments += [
+            "-p", String(profile.sshPort),
+            "-L", "127.0.0.1:\(localPort):127.0.0.1:\(profile.remoteAgentPort)",
+            "\(profile.username)@\(profile.host)"
+        ]
+        return arguments
+    }
+
+    private static func isAuthenticationFailure(_ message: String) -> Bool {
+        let text = message.lowercased()
+        return text.contains("permission denied")
+            || text.contains("authentication failed")
+            || text.contains("too many authentication failures")
+    }
+
+    private func writeAskPass(secret: String) throws -> URL {
         cleanupAskPass()
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("nsfw-askpass-\(UUID().uuidString).sh")
-        let escaped = passphrase.replacingOccurrences(of: "'", with: "'\\''")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("asmodeus-askpass-\(UUID().uuidString).sh")
+        let escaped = secret.replacingOccurrences(of: "'", with: "'\\''")
         let script = "#!/bin/sh\necho '\(escaped)'\n"
         try script.write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)

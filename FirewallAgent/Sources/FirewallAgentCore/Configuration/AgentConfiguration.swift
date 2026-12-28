@@ -8,6 +8,7 @@ public struct AgentConfiguration: Codable, Sendable {
     public var databasePath: String
     public var accessLogPath: String
     public var errorLogPath: String
+    public var authLogPath: String?
     public var geoCityDatabasePath: String
     public var geoASNDatabasePath: String
     public var feedCheckoutPath: String
@@ -31,6 +32,7 @@ public struct AgentConfiguration: Codable, Sendable {
         databasePath: String,
         accessLogPath: String,
         errorLogPath: String,
+        authLogPath: String? = "/var/log/auth.log",
         geoCityDatabasePath: String,
         geoASNDatabasePath: String,
         feedCheckoutPath: String,
@@ -43,7 +45,7 @@ public struct AgentConfiguration: Codable, Sendable {
         adminWhitelist: [String] = [],
         feedRepositoryURL: String = "",
         feedBranch: String = "main",
-        feedSyncIntervalSeconds: Int = 3600,
+        feedSyncIntervalSeconds: Int = 60,
         eventRetention: Int = 50_000,
         defaultTempBanSeconds: Int = 900
     ) {
@@ -53,6 +55,7 @@ public struct AgentConfiguration: Codable, Sendable {
         self.databasePath = databasePath
         self.accessLogPath = accessLogPath
         self.errorLogPath = errorLogPath
+        self.authLogPath = authLogPath
         self.geoCityDatabasePath = geoCityDatabasePath
         self.geoASNDatabasePath = geoASNDatabasePath
         self.feedCheckoutPath = feedCheckoutPath
@@ -94,6 +97,11 @@ public struct AgentConfiguration: Codable, Sendable {
             throw AgentError.invalidConfiguration("Whitelist administrativa inválida: \(cidr)")
         }
         return self
+    }
+
+    public var resolvedAuthLogPath: String {
+        let path = authLogPath?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return path.isEmpty ? "/var/log/auth.log" : path
     }
 }
 

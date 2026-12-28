@@ -281,7 +281,7 @@ public struct AgentSettings: Codable, Sendable, Hashable {
         operatingMode: OperatingMode = .dryRun,
         defaultTempBanSeconds: Int = 900,
         eventRetention: Int = 50_000,
-        feedSyncIntervalSeconds: Int = 3_600,
+        feedSyncIntervalSeconds: Int = 60,
         notifyBlockedSpike: Int = 20
     ) {
         self.operatingMode = operatingMode

@@ -3,23 +3,23 @@ import SharedModels
 import SwiftUI
 
 enum Palette {
-    static let cyan = Color(red: 0.35, green: 0.92, blue: 0.95)
-    static let amber = Color(red: 0.98, green: 0.74, blue: 0.28)
-    static let magenta = Color(red: 0.98, green: 0.28, blue: 0.48)
-    static let ink = Color(red: 0.04, green: 0.06, blue: 0.10)
+    static let cyan = Color(red: 0.08, green: 0.08, blue: 0.08)
+    static let amber = Color(red: 0.45, green: 0.32, blue: 0.08)
+    static let magenta = Color(red: 0.72, green: 0.12, blue: 0.16)
+    static let ink = Color(red: 0.08, green: 0.08, blue: 0.08)
+    static let paper = Color(red: 0.975, green: 0.975, blue: 0.97)
+    static let line = Color(red: 0.86, green: 0.86, blue: 0.84)
 }
 
 struct WindowGlassBackground: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .hudWindow
-        view.blendingMode = .behindWindow
-        view.state = .active
-        view.isEmphasized = true
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.wantsLayer = true
+        view.layer?.backgroundColor = NSColor(calibratedWhite: 0.975, alpha: 1).cgColor
         return view
     }
 
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
 struct GlassCard<Content: View>: View {
@@ -29,30 +29,11 @@ struct GlassCard<Content: View>: View {
     var body: some View {
         content
             .padding(padding)
-            .background { glassBackground }
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [Palette.cyan.opacity(0.45), Color.white.opacity(0.08), Palette.magenta.opacity(0.18)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
-                    )
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Palette.line, lineWidth: 1)
             }
-    }
-
-    @ViewBuilder
-    private var glassBackground: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        if #available(macOS 26.0, *) {
-            shape
-                .fill(Color.white.opacity(0.02))
-                .glassEffect(.regular.tint(Palette.cyan.opacity(0.08)), in: shape)
-        } else {
-            shape.fill(.ultraThinMaterial)
-        }
     }
 }
 
@@ -68,7 +49,7 @@ struct StatusPill: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(color.opacity(0.12), in: Capsule())
+        .background(color.opacity(0.08), in: Capsule())
     }
 }
 

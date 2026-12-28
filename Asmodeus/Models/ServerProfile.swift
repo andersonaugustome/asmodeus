@@ -1,11 +1,26 @@
 import Foundation
 
+enum SSHAuthMethod: String, Codable, CaseIterable, Identifiable, Hashable {
+    case key
+    case password
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .key: "Chave SSH"
+        case .password: "Senha SSH"
+        }
+    }
+}
+
 struct ServerProfile: Codable, Identifiable, Hashable {
     var id: UUID
     var name: String
     var host: String
     var sshPort: Int
     var username: String
+    var authMethod: SSHAuthMethod
     var privateKeyPath: String
     var remoteAgentPort: Int
 
@@ -15,6 +30,7 @@ struct ServerProfile: Codable, Identifiable, Hashable {
         host: String,
         sshPort: Int = 22,
         username: String,
+        authMethod: SSHAuthMethod = .key,
         privateKeyPath: String,
         remoteAgentPort: Int = 8787
     ) {
@@ -23,8 +39,21 @@ struct ServerProfile: Codable, Identifiable, Hashable {
         self.host = host
         self.sshPort = sshPort
         self.username = username
+        self.authMethod = authMethod
         self.privateKeyPath = privateKeyPath
         self.remoteAgentPort = remoteAgentPort
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        host = try container.decode(String.self, forKey: .host)
+        sshPort = try container.decode(Int.self, forKey: .sshPort)
+        username = try container.decode(String.self, forKey: .username)
+        authMethod = try container.decodeIfPresent(SSHAuthMethod.self, forKey: .authMethod) ?? .key
+        privateKeyPath = try container.decodeIfPresent(String.self, forKey: .privateKeyPath) ?? ""
+        remoteAgentPort = try container.decode(Int.self, forKey: .remoteAgentPort)
     }
 }
 
@@ -44,6 +73,14 @@ enum TunnelState: Equatable {
         case .failed: "Falha"
         }
     }
+
+    var detail: String? {
+        if case .failed(let message) = self {
+            let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        return nil
+    }
 }
 
 enum GlobeFilter: String, CaseIterable, Identifiable {
@@ -51,21 +88,6 @@ enum GlobeFilter: String, CaseIterable, Identifiable {
     case attacks = "Ataques"
     case blocked = "Bloqueados"
     var id: String { rawValue }
-}
-
-enum TimeWindow: String, CaseIterable, Identifiable {
-    case fiveMinutes = "5 min"
-    case hour = "1 h"
-    case day = "24 h"
-    var id: String { rawValue }
-
-    var seconds: TimeInterval {
-        switch self {
-        case .fiveMinutes: 300
-        case .hour: 3_600
-        case .day: 86_400
-        }
-    }
 }
 
 enum SidebarItem: String, CaseIterable, Identifiable {

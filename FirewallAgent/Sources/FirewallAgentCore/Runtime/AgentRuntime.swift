@@ -15,6 +15,7 @@ actor AgentRuntime {
     private var feed: FeedConfiguration
     private var lastEventAt: Date?
     private var feedToken: String?
+    private let hostMonitor = HostMonitor()
 
     init(configuration: AgentConfiguration, database: AgentDatabase, hub: EventHub) {
         self.configuration = configuration
@@ -23,7 +24,7 @@ actor AgentRuntime {
         self.geo = GeoIPService()
         self.nft = NftablesController(table: configuration.nftTable)
         self.feedSync = GitFeedSynchronizer(checkoutPath: configuration.feedCheckoutPath)
-        self.snapshot = RuleSnapshot(rules: [], signatures: [], whitelist: [], settings: AgentSettings())
+        self.snapshot = RuleSnapshot(rules: [], signatures: [], whitelist: [], allowedCountries: [], settings: AgentSettings())
         self.feed = FeedConfiguration(
             repositoryURL: configuration.feedRepositoryURL,
             branch: configuration.feedBranch
@@ -33,10 +34,9 @@ actor AgentRuntime {
     func bootstrap() async throws {
         await geo.load(cityPath: configuration.geoCityDatabasePath, asnPath: configuration.geoASNDatabasePath)
 
-        if try await database.rules().isEmpty {
-            for rule in DefaultCatalog.rules(tempBanSeconds: configuration.defaultTempBanSeconds) {
-                try await database.saveRule(rule)
-            }
+        let existingRuleIDs = Set((try await database.rules()).map(\.id))
+        for rule in DefaultCatalog.rules(tempBanSeconds: configuration.defaultTempBanSeconds) where !existingRuleIDs.contains(rule.id) {
+            try await database.saveRule(rule)
         }
         for entry in DefaultCatalog.systemWhitelist() {
             if try await database.whitelist().contains(where: { $0.cidr == entry.cidr }) == false {
@@ -120,13 +120,16 @@ actor AgentRuntime {
                 longitude: configuration.serverLongitude
             ),
             degradedReasons: reasons,
-            settings: snapshot.settings
+            settings: snapshot.settings,
+            resources: hostMonitor.sample()
         )
     }
 
     func handle(line: String, source: String) async {
         let parsed: ParsedAccess?
-        if source == "error.log" {
+        if source == "auth.log" {
+            parsed = SSHLogParser.parseFailure(line)
+        } else if source == "error.log" {
             parsed = ApacheLogParser.parseErrorLine(line)
         } else {
             parsed = ApacheLogParser.parseAccessLine(line)
@@ -141,7 +144,7 @@ actor AgentRuntime {
 
     func ingest(_ access: ParsedAccess) async {
         let geoPoint = await geo.resolve(access.ip)
-        let decision = await engine.evaluate(access: access, snapshot: snapshot, limiter: limiter)
+        let decision = await engine.evaluate(access: access, snapshot: snapshot, limiter: limiter, countryCode: geoPoint?.countryCode)
         var applied = false
         if decision.action.blocksTraffic && snapshot.settings.operatingMode == .active {
             do {
@@ -265,6 +268,31 @@ actor AgentRuntime {
         _ = try await database.deleteWhitelist(id: id)
         try await reloadSnapshot()
         try await nft.syncWhitelist(snapshot.whitelist)
+    }
+
+    func listAllowedCountries() -> [CountryAllow] {
+        snapshot.allowedCountries
+    }
+
+    func addAllowedCountry(_ request: CountryAllowRequest) async throws -> CountryAllow {
+        let code = request.countryCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard code.count == 2, code.utf8.allSatisfy({ $0 >= 65 && $0 <= 90 }) else {
+            throw AgentError.rejected("Informe o país com duas letras, por exemplo BR")
+        }
+        if let existing = snapshot.allowedCountries.first(where: { $0.countryCode == code }) {
+            return existing
+        }
+        let entry = CountryAllow(countryCode: code, note: request.note.trimmingCharacters(in: .whitespacesAndNewlines))
+        try await database.saveAllowedCountry(entry)
+        try await reloadSnapshot()
+        return entry
+    }
+
+    func removeAllowedCountry(id: String) async throws {
+        guard try await database.deleteAllowedCountry(id: id) != nil else {
+            throw AgentError.notFound("País permitido não encontrado")
+        }
+        try await reloadSnapshot()
     }
 
     func listRules() -> [DetectionRule] { snapshot.rules }
@@ -393,6 +421,7 @@ actor AgentRuntime {
         let overrides = try await database.overrides()
         snapshot.signatures = SignatureMerge.effective(feed: feedSignatures, local: local, overrides: overrides)
         snapshot.whitelist = try await database.whitelist()
+        snapshot.allowedCountries = try await database.allowedCountries()
     }
 
     private func isWhitelisted(_ ip: String) -> Bool {

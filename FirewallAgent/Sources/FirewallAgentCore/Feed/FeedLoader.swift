@@ -65,6 +65,22 @@ enum DefaultCatalog {
                 limits: RuleLimits(requestsPerSecond: 20, requestsPerMinute: 240, windowSeconds: 60, banSeconds: tempBanSeconds)
             ),
             DetectionRule(
+                id: "brute.ssh",
+                name: "Erros de login SSH",
+                category: .bruteForce,
+                severity: .critical,
+                action: .tempBan,
+                useSignatureAction: false,
+                priority: 8,
+                limits: RuleLimits(
+                    windowSeconds: 300,
+                    statusCodes: [401],
+                    statusThreshold: 5,
+                    banSeconds: tempBanSeconds,
+                    routes: ["/ssh"]
+                )
+            ),
+            DetectionRule(
                 id: "brute.laravel",
                 name: "Brute force em login Laravel",
                 category: .bruteForce,

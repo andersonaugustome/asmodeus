@@ -13,7 +13,13 @@ Na raiz do repositório, o mesmo instalador roda com `sudo bash scripts/install-
 
 ## 2. GeoIP local
 
-Crie uma conta MaxMind, baixe `GeoLite2-City.mmdb` e `GeoLite2-ASN.mmdb` e copie para `/var/lib/firewall-agent/`. Reinicie o serviço. Sem essas bases o agente continua protegendo, mas o globo não recebe coordenadas.
+O servidor pode baixar as bases GeoLite2 direto da MaxMind durante a instalação. Crie uma conta gratuita, gere uma chave de licença e rode:
+
+```bash
+sudo MAXMIND_ACCOUNT_ID=seu-id MAXMIND_LICENSE_KEY=sua-chave bash /tmp/install-ubuntu.sh
+```
+
+Sem essas variáveis, a instalação segue e o agente protege mesmo assim, mas o globo fica sem coordenadas. A base City é a que libera país, cidade e coordenadas. A base ASN acrescenta o provedor. Também dá para copiar os arquivos `.mmdb` para `/var/lib/firewall-agent/` e reiniciar o `firewall-agent`.
 
 ## 3. SSH restrito
 

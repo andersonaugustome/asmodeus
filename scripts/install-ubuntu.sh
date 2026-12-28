@@ -222,6 +222,56 @@ case "${VERSION_ID}" in
     ;;
 esac
 
+download_geolite_edition() {
+  local edition="$1" destination="$2"
+  local work archive database
+  work="$(mktemp -d)"
+  echo "==> Baixando ${edition}"
+  if ! curl -fsSL -u "${MAXMIND_ACCOUNT_ID}:${MAXMIND_LICENSE_KEY}" \
+    -o "${work}/database.tar.gz" \
+    "https://download.maxmind.com/geoip/databases/${edition}/download?suffix=tar.gz"; then
+    rm -rf "${work}"
+    echo "Não foi possível baixar ${edition}."
+    return 1
+  fi
+  tar -xzf "${work}/database.tar.gz" -C "${work}"
+  database="$(find "${work}" -name "${edition}.mmdb" -print | head -n 1)"
+  if [[ -z "${database}" ]]; then
+    rm -rf "${work}"
+    echo "O pacote ${edition} não contém ${edition}.mmdb."
+    return 1
+  fi
+  install -o firewall-agent -g firewall-agent -m 0640 "${database}" "${destination}"
+  rm -rf "${work}"
+}
+
+install_geolite() {
+  if [[ -z "${MAXMIND_ACCOUNT_ID:-}" || -z "${MAXMIND_LICENSE_KEY:-}" ]]; then
+    echo "GeoIP: defina MAXMIND_ACCOUNT_ID e MAXMIND_LICENSE_KEY para baixar GeoLite2 na instalação."
+    return 0
+  fi
+  download_geolite_edition GeoLite2-City /var/lib/firewall-agent/GeoLite2-City.mmdb || true
+  download_geolite_edition GeoLite2-ASN /var/lib/firewall-agent/GeoLite2-ASN.mmdb || true
+}
+
+install_swift_runtime() {
+  local libswift bin_dir lib
+  libswift="$(find /root/.local/share/swiftly/toolchains "${SWIFTLY_HOME_DIR}/toolchains" "${HOME}/.local/share/swiftly/toolchains" -name libswiftCore.so -print 2>/dev/null | sort | tail -n 1)"
+  if [[ -z "${libswift}" ]]; then
+    echo "Bibliotecas do Swift não foram encontradas."
+    exit 1
+  fi
+  bin_dir="$(dirname "${libswift}")"
+  echo "==> Instalando bibliotecas do Swift em /usr/local/lib/asmodeus"
+  install -d -m 0755 /usr/local/lib/asmodeus
+  # O serviço roda como firewall-agent e não consegue ler o toolchain dentro de /root.
+  while IFS= read -r lib; do
+    cp -a "${lib}" /usr/local/lib/asmodeus/
+  done < <(find "${bin_dir}" -maxdepth 1 -name '*.so*' -print)
+  printf '%s\n' /usr/local/lib/asmodeus > /etc/ld.so.conf.d/asmodeus-swift.conf
+  ldconfig
+}
+
 install_swift_if_needed() {
   local swift_bin=""
   expose_swift
@@ -295,6 +345,7 @@ if [[ -z "${BIN}" ]]; then
   exit 1
 fi
 install -m 0755 "${BIN}" /usr/local/bin/firewall-agent
+install_swift_runtime
 
 echo "==> Usuários e diretórios"
 id -u firewall-agent >/dev/null 2>&1 || useradd --system --home /var/lib/firewall-agent --shell /usr/sbin/nologin firewall-agent
@@ -305,6 +356,8 @@ chown fwpanel:fwpanel /home/fwpanel/.ssh/authorized_keys
 chmod 0600 /home/fwpanel/.ssh/authorized_keys
 
 install -d -o firewall-agent -g firewall-agent -m 0750 /var/lib/firewall-agent
+# Um processo iniciado como root deixa o SQLite sem escrita para o serviço.
+chown -R firewall-agent:firewall-agent /var/lib/firewall-agent
 install -d -o root -g firewall-agent -m 0750 /etc/firewall-agent
 install -d -m 0755 /usr/local/share/firewall-agent
 rm -rf /usr/local/share/firewall-agent/rules-feed
@@ -329,12 +382,19 @@ if command -v ufw >/dev/null 2>&1; then
   ufw --force enable
 fi
 
+install_geolite
+
 systemctl daemon-reload
 systemctl enable --now firewall-agent
+systemctl restart firewall-agent
 systemctl reload ssh || systemctl reload sshd || true
 
 echo
 echo "Asmodeus instalado em dry-run, escutando somente 127.0.0.1:8787."
 echo "Token da API: $(python3 -c 'import json; print(json.load(open("/etc/firewall-agent/config.json"))["apiToken"])' 2>/dev/null || awk -F'"' '/apiToken/ {print $4}' /etc/firewall-agent/config.json)"
-echo "GeoIP: copie GeoLite2-City.mmdb e GeoLite2-ASN.mmdb para /var/lib/firewall-agent/ e reinicie o serviço."
+if [[ -f /var/lib/firewall-agent/GeoLite2-City.mmdb ]]; then
+  echo "GeoIP: GeoLite2-City.mmdb instalada."
+else
+  echo "GeoIP: rode de novo com MAXMIND_ACCOUNT_ID e MAXMIND_LICENSE_KEY, ou copie GeoLite2-City.mmdb para /var/lib/firewall-agent/."
+fi
 echo "Painel: use a chave pública em /home/fwpanel/.ssh/authorized_keys ou defina uma senha com: passwd fwpanel"

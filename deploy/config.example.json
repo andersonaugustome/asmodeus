@@ -5,6 +5,7 @@
   "databasePath": "/var/lib/firewall-agent/agent.sqlite",
   "accessLogPath": "/var/log/apache2/access.log",
   "errorLogPath": "/var/log/apache2/error.log",
+  "authLogPath": "/var/log/auth.log",
   "geoCityDatabasePath": "/var/lib/firewall-agent/GeoLite2-City.mmdb",
   "geoASNDatabasePath": "/var/lib/firewall-agent/GeoLite2-ASN.mmdb",
   "feedCheckoutPath": "/var/lib/firewall-agent/rules-feed",
@@ -17,7 +18,7 @@
   "adminWhitelist": ["203.0.113.10"],
   "feedRepositoryURL": "",
   "feedBranch": "main",
-  "feedSyncIntervalSeconds": 3600,
+  "feedSyncIntervalSeconds": 60,
   "eventRetention": 50000,
   "defaultTempBanSeconds": 900
 }

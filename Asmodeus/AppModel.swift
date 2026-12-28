@@ -12,11 +12,11 @@ final class AppModel: ObservableObject {
     @Published var events: [AccessEvent] = []
     @Published var bans: [BanRecord] = []
     @Published var whitelist: [WhitelistEntry] = []
+    @Published var allowedCountries: [CountryAllow] = []
     @Published var rules: [DetectionRule] = []
     @Published var signatures: [Signature] = []
     @Published var metrics: MetricsResponse = MetricsResponse(points: [], categories: [])
     @Published var globeFilter: GlobeFilter = .all
-    @Published var timeWindow: TimeWindow = .hour
     @Published var selectedEvent: AccessEvent?
     @Published var lastError: String?
     @Published var autoRotate = true
@@ -39,7 +39,7 @@ final class AppModel: ObservableObject {
     }
 
     var filteredEvents: [AccessEvent] {
-        let cutoff = Date().addingTimeInterval(-timeWindow.seconds)
+        let cutoff = Date().addingTimeInterval(-3_600)
         return events.filter { event in
             guard event.timestamp >= cutoff else { return false }
             switch globeFilter {
@@ -72,7 +72,8 @@ final class AppModel: ObservableObject {
         selectedServerID = decoded.first?.id
     }
 
-    func saveServer(_ profile: ServerProfile, apiToken: String, passphrase: String) {
+    func saveServer(_ profile: ServerProfile, apiToken: String, keyPassphrase: String, sshPassword: String) {
+        let updating = servers.contains(where: { $0.id == profile.id })
         if let index = servers.firstIndex(where: { $0.id == profile.id }) {
             servers[index] = profile
         } else {
@@ -80,18 +81,42 @@ final class AppModel: ObservableObject {
         }
         selectedServerID = profile.id
         persistServers()
-        try? KeychainStore.set(apiToken, account: "token.\(profile.id.uuidString)")
-        if passphrase.isEmpty {
-            KeychainStore.delete(account: "pass.\(profile.id.uuidString)")
-        } else {
-            try? KeychainStore.set(passphrase, account: "pass.\(profile.id.uuidString)")
+
+        let tokenAccount = "token.\(profile.id.uuidString)"
+        if !apiToken.isEmpty {
+            try? KeychainStore.set(apiToken, account: tokenAccount)
         }
+
+        switch profile.authMethod {
+        case .key:
+            KeychainStore.delete(account: "ssh.\(profile.id.uuidString)")
+            if !keyPassphrase.isEmpty {
+                try? KeychainStore.set(keyPassphrase, account: "pass.\(profile.id.uuidString)")
+            } else if !updating {
+                KeychainStore.delete(account: "pass.\(profile.id.uuidString)")
+            }
+        case .password:
+            KeychainStore.delete(account: "pass.\(profile.id.uuidString)")
+            if !sshPassword.isEmpty {
+                try? KeychainStore.set(sshPassword, account: "ssh.\(profile.id.uuidString)")
+            }
+        }
+
+        if updating, tunnel.localPort != nil || tunnelState != .disconnected {
+            disconnect()
+        }
+    }
+
+    func storedSecretExists(account: String) -> Bool {
+        guard let value = KeychainStore.get(account: account) else { return false }
+        return !value.isEmpty
     }
 
     func deleteServer(_ profile: ServerProfile) {
         servers.removeAll { $0.id == profile.id }
         KeychainStore.delete(account: "token.\(profile.id.uuidString)")
         KeychainStore.delete(account: "pass.\(profile.id.uuidString)")
+        KeychainStore.delete(account: "ssh.\(profile.id.uuidString)")
         if selectedServerID == profile.id {
             selectedServerID = servers.first?.id
         }
@@ -108,8 +133,21 @@ final class AppModel: ObservableObject {
             return
         }
         lastError = nil
-        let passphrase = KeychainStore.get(account: "pass.\(server.id.uuidString)")
-        tunnel.connect(profile: server, passphrase: passphrase)
+        switch server.authMethod {
+        case .key:
+            guard !server.privateKeyPath.isEmpty else {
+                lastError = "Escolha a chave privada SSH deste servidor."
+                return
+            }
+            let passphrase = KeychainStore.get(account: "pass.\(server.id.uuidString)")
+            tunnel.connect(profile: server, secret: passphrase)
+        case .password:
+            guard let password = KeychainStore.get(account: "ssh.\(server.id.uuidString)"), !password.isEmpty else {
+                lastError = "Senha SSH ausente no Keychain."
+                return
+            }
+            tunnel.connect(profile: server, secret: password)
+        }
         _ = token
     }
 
@@ -155,6 +193,29 @@ final class AppModel: ObservableObject {
         do {
             try await client.removeWhitelist(id: entry.id)
             whitelist = try await client.whitelist()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func addAllowedCountry(countryCode: String, note: String) async -> Bool {
+        guard let client = client() else { return false }
+        do {
+            _ = try await client.addAllowedCountry(CountryAllowRequest(countryCode: countryCode, note: note))
+            allowedCountries = try await client.allowedCountries()
+            lastError = nil
+            return true
+        } catch {
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
+    func removeAllowedCountry(_ entry: CountryAllow) async {
+        guard let client = client() else { return }
+        do {
+            try await client.removeAllowedCountry(id: entry.id)
+            allowedCountries = try await client.allowedCountries()
         } catch {
             lastError = error.localizedDescription
         }
@@ -225,8 +286,17 @@ final class AppModel: ObservableObject {
     private func startSession() {
         streamTask?.cancel()
         pollTask?.cancel()
-        pollTask = Task { await refreshAll() }
+        pollTask = Task { await pollDashboard() }
         streamTask = Task { await listen() }
+    }
+
+    private func pollDashboard() async {
+        await refreshAll()
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(60))
+            guard !Task.isCancelled else { return }
+            await refreshAll()
+        }
     }
 
     private func refreshAll() async {
@@ -236,6 +306,7 @@ final class AppModel: ObservableObject {
             async let events = client.events()
             async let bans = client.bans()
             async let whitelist = client.whitelist()
+            async let allowedCountries = client.allowedCountries()
             async let rules = client.rules()
             async let signatures = client.signatures()
             async let metrics = client.metrics()
@@ -243,11 +314,13 @@ final class AppModel: ObservableObject {
             self.events = try await events
             self.bans = try await bans
             self.whitelist = try await whitelist
+            self.allowedCountries = try await allowedCountries
             self.rules = try await rules
             self.signatures = try await signatures
             self.metrics = try await metrics
             feedURL = self.status?.feed.repositoryURL ?? feedURL
             feedBranch = self.status?.feed.branch ?? feedBranch
+            lastError = nil
         } catch {
             lastError = error.localizedDescription
         }
