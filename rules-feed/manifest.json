@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "feedVersion": "2026.12.28",
+  "generatedAt": "2026-12-28T00:00:00Z",
+  "files": [
+    "signatures/sensitive_paths.json",
+    "signatures/scanner_user_agents.json",
+    "signatures/laravel_routes.json",
+    "signatures/sql_injection.json",
+    "signatures/xss.json",
+    "signatures/path_traversal.json",
+    "signatures/command_injection.json"
+  ]
+}

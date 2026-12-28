@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "category": "sql_injection",
+  "signatures": [
+    {"id": "sqli.union-select", "category": "sql_injection", "pattern": "union[[:space:]/*]+select", "matchType": "regex", "targets": ["request_target"], "severity": "critical", "suggestedAction": "temp_ban", "description": "Padrão UNION SELECT na URL", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "sqli.information-schema", "category": "sql_injection", "pattern": "information_schema", "matchType": "contains", "targets": ["request_target"], "severity": "critical", "suggestedAction": "temp_ban", "description": "Referência a information_schema na URL", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "sqli.sleep", "category": "sql_injection", "pattern": "sleep[[:space:]]*\\(", "matchType": "regex", "targets": ["request_target"], "severity": "high", "suggestedAction": "temp_ban", "description": "Função SLEEP na URL", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "sqli.or-true", "category": "sql_injection", "pattern": "(or|and)[[:space:]]+1=1", "matchType": "regex", "targets": ["query"], "severity": "high", "suggestedAction": "temp_ban", "description": "Condição tautológica em query string", "enabled": true, "source": "feed", "caseSensitive": false}
+  ]
+}

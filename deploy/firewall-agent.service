@@ -1,0 +1,27 @@
+[Unit]
+Description=NS Firewall Agent
+After=network-online.target apache2.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=firewall-agent
+Group=firewall-agent
+SupplementaryGroups=adm
+ExecStart=/usr/local/bin/firewall-agent --config /etc/firewall-agent/config.json
+Restart=always
+RestartSec=2
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/firewall-agent
+ReadOnlyPaths=/etc/firewall-agent /var/log/apache2
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=true
+MemoryDenyWriteExecute=false
+
+[Install]
+WantedBy=multi-user.target

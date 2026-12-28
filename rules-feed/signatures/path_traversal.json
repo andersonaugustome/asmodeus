@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "category": "path_traversal",
+  "signatures": [
+    {"id": "traversal.dotdot", "category": "path_traversal", "pattern": "../", "matchType": "contains", "targets": ["request_target"], "severity": "critical", "suggestedAction": "temp_ban", "description": "Sequência ../ na URL", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "traversal.encoded", "category": "path_traversal", "pattern": "..%2f", "matchType": "contains", "targets": ["request_target"], "severity": "critical", "suggestedAction": "temp_ban", "description": "Traversal codificado ..%2f", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "traversal.double-encoded", "category": "path_traversal", "pattern": "%2e%2e%2f", "matchType": "contains", "targets": ["request_target"], "severity": "critical", "suggestedAction": "temp_ban", "description": "Traversal duplamente codificado", "enabled": true, "source": "feed", "caseSensitive": false}
+  ]
+}

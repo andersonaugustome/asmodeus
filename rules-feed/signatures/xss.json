@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "category": "xss",
+  "signatures": [
+    {"id": "xss.script", "category": "xss", "pattern": "<script", "matchType": "contains", "targets": ["request_target"], "severity": "high", "suggestedAction": "temp_ban", "description": "Marcação script na URL", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "xss.javascript", "category": "xss", "pattern": "javascript:", "matchType": "contains", "targets": ["request_target"], "severity": "high", "suggestedAction": "temp_ban", "description": "Esquema javascript: na URL", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "xss.onerror", "category": "xss", "pattern": "onerror[[:space:]]*=", "matchType": "regex", "targets": ["request_target"], "severity": "high", "suggestedAction": "temp_ban", "description": "Handler onerror na URL", "enabled": true, "source": "feed", "caseSensitive": false}
+  ]
+}

@@ -1,0 +1,14 @@
+bin/
+*.dSYM/
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+var/
+*.mmdb

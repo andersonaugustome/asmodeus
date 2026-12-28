@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "category": "laravel_route",
+  "signatures": [
+    {"id": "laravel.telescope", "category": "laravel_route", "pattern": "/telescope", "matchType": "prefix", "targets": ["path"], "severity": "medium", "suggestedAction": "log", "description": "Acesso à superfície Telescope", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "laravel.horizon", "category": "laravel_route", "pattern": "/horizon", "matchType": "prefix", "targets": ["path"], "severity": "medium", "suggestedAction": "log", "description": "Acesso à superfície Horizon", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "laravel.ignition", "category": "laravel_route", "pattern": "/_ignition", "matchType": "prefix", "targets": ["path"], "severity": "high", "suggestedAction": "temp_ban", "description": "Sondagem do endpoint Ignition", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "laravel.debugbar", "category": "laravel_route", "pattern": "/_debugbar", "matchType": "prefix", "targets": ["path"], "severity": "medium", "suggestedAction": "log", "description": "Acesso ao Debugbar", "enabled": true, "source": "feed", "caseSensitive": false}
+  ]
+}

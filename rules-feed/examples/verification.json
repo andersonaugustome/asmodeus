@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "description": "Casos de verificação para o testador local do painel. Não ativam bloqueio sozinhos.",
+  "cases": [
+    {"name": "pagina-inicial", "target": "/", "userAgent": "Mozilla/5.0", "expectMatch": false},
+    {"name": "env", "target": "/.env", "userAgent": "Mozilla/5.0", "expectMatch": true},
+    {"name": "git-config", "target": "/.git/config", "userAgent": "Mozilla/5.0", "expectMatch": true},
+    {"name": "login-normal", "target": "/login", "userAgent": "Mozilla/5.0", "expectMatch": false},
+    {"name": "scanner-ua", "target": "/", "userAgent": "sqlmap/1.8", "expectMatch": true},
+    {"name": "traversal", "target": "/download?file=../../.env", "userAgent": "Mozilla/5.0", "expectMatch": true},
+    {"name": "sqli-query", "target": "/search?q=1 union select password from users", "userAgent": "Mozilla/5.0", "expectMatch": true},
+    {"name": "xss-query", "target": "/search?q=<script>alert(1)</script>", "userAgent": "Mozilla/5.0", "expectMatch": true}
+  ]
+}

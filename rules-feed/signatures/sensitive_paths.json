@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "category": "sensitive_path",
+  "signatures": [
+    {"id": "path.env", "category": "sensitive_path", "pattern": "/.env", "matchType": "contains", "targets": ["path"], "severity": "critical", "suggestedAction": "temp_ban", "description": "Tentativa de leitura de arquivo .env", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "path.git", "category": "sensitive_path", "pattern": "/.git", "matchType": "contains", "targets": ["path"], "severity": "critical", "suggestedAction": "temp_ban", "description": "Tentativa de acesso a metadados Git", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "path.wp-login", "category": "sensitive_path", "pattern": "/wp-login.php", "matchType": "contains", "targets": ["path"], "severity": "high", "suggestedAction": "temp_ban", "description": "Sondagem de wp-login.php em aplicação Laravel", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "path.xmlrpc", "category": "sensitive_path", "pattern": "/xmlrpc.php", "matchType": "contains", "targets": ["path"], "severity": "high", "suggestedAction": "temp_ban", "description": "Sondagem de xmlrpc.php", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "path.phpmyadmin", "category": "sensitive_path", "pattern": "phpmyadmin", "matchType": "contains", "targets": ["path"], "severity": "high", "suggestedAction": "temp_ban", "description": "Sondagem de phpMyAdmin", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "path.vendor", "category": "sensitive_path", "pattern": "/vendor/", "matchType": "contains", "targets": ["path"], "severity": "high", "suggestedAction": "temp_ban", "description": "Tentativa de acesso direto a /vendor", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "path.storage-logs", "category": "sensitive_path", "pattern": "/storage/logs", "matchType": "contains", "targets": ["path"], "severity": "high", "suggestedAction": "temp_ban", "description": "Tentativa de leitura de logs do Laravel", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "path.server-status", "category": "sensitive_path", "pattern": "/server-status", "matchType": "prefix", "targets": ["path"], "severity": "medium", "suggestedAction": "log", "description": "Consulta a server-status do Apache", "enabled": true, "source": "feed", "caseSensitive": false}
+  ]
+}

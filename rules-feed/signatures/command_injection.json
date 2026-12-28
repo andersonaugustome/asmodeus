@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "category": "command_injection",
+  "signatures": [
+    {"id": "cmdi.separator-shell", "category": "command_injection", "pattern": "(;|\\||`|\\$\\()[[:space:]]*(cat|curl|wget|bash|sh|nc)\\b", "matchType": "regex", "targets": ["request_target"], "severity": "critical", "suggestedAction": "temp_ban", "description": "Separador de shell seguido de utilitário na URL", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "cmdi.bin-sh", "category": "command_injection", "pattern": "/bin/sh", "matchType": "contains", "targets": ["request_target"], "severity": "critical", "suggestedAction": "temp_ban", "description": "Referência a /bin/sh na URL", "enabled": true, "source": "feed", "caseSensitive": false}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "category": "malicious_user_agent",
+  "signatures": [
+    {"id": "ua.sqlmap", "category": "malicious_user_agent", "pattern": "sqlmap", "matchType": "contains", "targets": ["user_agent"], "severity": "critical", "suggestedAction": "temp_ban", "description": "User-Agent associado a sqlmap", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "ua.nikto", "category": "malicious_user_agent", "pattern": "nikto", "matchType": "contains", "targets": ["user_agent"], "severity": "high", "suggestedAction": "temp_ban", "description": "User-Agent associado a Nikto", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "ua.nmap", "category": "malicious_user_agent", "pattern": "nmap", "matchType": "contains", "targets": ["user_agent"], "severity": "high", "suggestedAction": "temp_ban", "description": "User-Agent associado a Nmap", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "ua.masscan", "category": "malicious_user_agent", "pattern": "masscan", "matchType": "contains", "targets": ["user_agent"], "severity": "high", "suggestedAction": "temp_ban", "description": "User-Agent associado a masscan", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "ua.gobuster", "category": "malicious_user_agent", "pattern": "gobuster", "matchType": "contains", "targets": ["user_agent"], "severity": "high", "suggestedAction": "temp_ban", "description": "User-Agent associado a Gobuster", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "ua.nuclei", "category": "malicious_user_agent", "pattern": "nuclei", "matchType": "contains", "targets": ["user_agent"], "severity": "high", "suggestedAction": "temp_ban", "description": "User-Agent associado a Nuclei", "enabled": true, "source": "feed", "caseSensitive": false},
+    {"id": "ua.wpscan", "category": "malicious_user_agent", "pattern": "wpscan", "matchType": "contains", "targets": ["user_agent"], "severity": "high", "suggestedAction": "temp_ban", "description": "User-Agent associado a WPScan", "enabled": true, "source": "feed", "caseSensitive": false}
+  ]
+}

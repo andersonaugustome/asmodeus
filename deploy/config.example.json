@@ -1,0 +1,23 @@
+{
+  "bindHost": "127.0.0.1",
+  "port": 8787,
+  "apiToken": "TROQUE-POR-UM-TOKEN-LONGO-E-ALEATORIO",
+  "databasePath": "/var/lib/firewall-agent/agent.sqlite",
+  "accessLogPath": "/var/log/apache2/access.log",
+  "errorLogPath": "/var/log/apache2/error.log",
+  "geoCityDatabasePath": "/var/lib/firewall-agent/GeoLite2-City.mmdb",
+  "geoASNDatabasePath": "/var/lib/firewall-agent/GeoLite2-ASN.mmdb",
+  "feedCheckoutPath": "/var/lib/firewall-agent/rules-feed",
+  "bundledFeedPath": "/usr/local/share/firewall-agent/rules-feed",
+  "operatingMode": "dry_run",
+  "nftTable": "ns_fw",
+  "serverLatitude": -23.5505,
+  "serverLongitude": -46.6333,
+  "serverLabel": "capturame.com.br",
+  "adminWhitelist": ["203.0.113.10"],
+  "feedRepositoryURL": "",
+  "feedBranch": "main",
+  "feedSyncIntervalSeconds": 3600,
+  "eventRetention": 50000,
+  "defaultTempBanSeconds": 900
+}
