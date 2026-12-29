@@ -24,6 +24,10 @@ Cada acesso recente, com IP, rota, regra e ação. Use os filtros do globo quand
 
 ![Live Feed](docs/images/feed.png)
 
+### Logs
+
+Lê o `access.log` e o `error.log` atuais do Apache. Dá para buscar por IP, rota, status, User-Agent ou texto da linha, filtrar 404 e 403, ver as rotas e os IPs que mais geram esses erros nas últimas 24 horas e banir um IP a partir da linha ou do ranking.
+
 ### IPs
 
 Três listas no mesmo lugar:
@@ -133,7 +137,8 @@ A whitelist de sistema já inclui o loopback. Sem o IP de administração na lis
 
 ## Uso do dia a dia
 
-- Banir um IP: em **IPs**, informe o endereço e use **Ban permanente**.
+- Banir um IP: em **IPs**, informe o endereço e use **Ban permanente**. Também dá para banir pela aba **Logs**.
+- Consultar 404 e 403: em **Logs**, filtre o status ou use a busca no `access.log` e no `error.log`.
 - Liberar um IP banido: **Desbanir**.
 - Permitir só alguns países: busque o país, escolha na lista e clique em **Permitir**.
 - Acompanhar falha de login SSH: a regra **Erros de login SSH** já vem na tela de regras.

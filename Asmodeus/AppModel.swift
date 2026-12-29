@@ -158,13 +158,27 @@ final class AppModel: ObservableObject {
         status = nil
     }
 
-    func ban(ip: String, permanent: Bool) async {
+    func ban(ip: String, permanent: Bool, reason: String = "Ação manual no painel") async {
         guard let client = client() else { return }
         do {
-            _ = try await client.ban(BanRequest(ip: ip, kind: permanent ? .permanent : .temporary, seconds: 900, reason: "Ação manual no painel"))
+            _ = try await client.ban(BanRequest(ip: ip, kind: permanent ? .permanent : .temporary, seconds: 900, reason: reason))
             bans = try await client.bans()
         } catch {
             lastError = error.localizedDescription
+        }
+    }
+
+    func loadApacheLogs(source: ApacheLogSource, query: String, status: Int?) async -> (ApacheLogPage, ApacheLogStats)? {
+        guard let client = client() else { return nil }
+        do {
+            async let page = client.apacheLogs(source: source, query: query, status: status)
+            async let stats = client.apacheLogStats()
+            let loaded = (try await page, try await stats)
+            lastError = nil
+            return loaded
+        } catch {
+            lastError = error.localizedDescription
+            return nil
         }
     }
 

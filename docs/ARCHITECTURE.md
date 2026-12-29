@@ -26,7 +26,8 @@ O app guarda no Keychain o token da API, a passphrase da chave e a senha SSH. O 
 4. O motor avalia whitelist, países permitidos, rate limit, brute force, rajada de status e assinaturas. Com a lista de países vazia, não há filtro por país. Com países na lista, um IP de país fora dela, ou sem país no GeoIP, entra em ban temporário, salvo se o IP estiver na whitelist.
 5. Em `dry_run`, a ação de ban vira alerta. Em `active`, o `nftables` insere o IP no set temporário ou permanente.
 6. O evento vai para o SQLite e para o WebSocket `/v1/stream`. O painel também recarrega status, eventos, bans e métricas a cada 60 segundos. O status inclui uso de CPU e memória do servidor.
-7. O globo 3D desenha o arco da origem até a coordenada configurada do servidor.
+7. A aba **Logs** pede `/v1/logs` e `/v1/logs/stats`. O agente lê o final de `access.log` e `error.log` (até 16 MB), aplica busca e filtro de status e calcula 404/403 das últimas 24 horas no `access.log`. O banimento continua em `POST /v1/bans`.
+8. O globo 3D desenha o arco da origem até a coordenada configurada do servidor.
 
 ## Feed Git
 

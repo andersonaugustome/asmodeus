@@ -12,6 +12,62 @@ import SharedModels
     #expect(parsed?.userAgent == "sqlmap/1.8")
 }
 
+@Test func parsesApacheErrorLogLine() {
+    let line = #"[Tue Dec 29 09:31:00.123456 2026] [core:error] [pid 1234:tid 5678] [client 203.0.113.10:54321] AH00128: File does not exist: /var/www/html/missing"#
+    let parsed = ApacheLogParser.parseErrorLogLine(line)
+    #expect(parsed.ip == "203.0.113.10")
+    #expect(parsed.path == "/var/www/html/missing")
+    #expect(parsed.level == "core:error")
+    #expect(parsed.timestamp != nil)
+    #expect(ApacheLogParser.parseErrorLine(line)?.ip == "203.0.113.10")
+}
+
+@Test func apacheLogReaderSearchesAndCountsStatus() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("asmodeus-logs-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.dateFormat = "dd/MMM/yyyy:HH:mm:ss Z"
+    let now = formatter.string(from: Date())
+    let access = directory.appendingPathComponent("access.log")
+    let accessBody = """
+    198.51.100.8 - - [\(now)] "GET /ok HTTP/1.1" 200 12 "-" "Mozilla/5.0"
+    203.0.113.10 - - [\(now)] "GET /.env HTTP/1.1" 404 123 "-" "sqlmap/1.8"
+    203.0.113.10 - - [\(now)] "GET /.git/config HTTP/1.1" 404 90 "-" "sqlmap/1.8"
+    198.51.100.20 - - [\(now)] "GET /admin HTTP/1.1" 403 44 "-" "Mozilla/5.0"
+
+    """
+    try accessBody.write(to: access, atomically: true, encoding: .utf8)
+
+    let page = ApacheLogReader.page(source: .access, path: access.path, query: "sqlmap", status: 404, limit: 10)
+    #expect(page.readable)
+    #expect(page.entries.count == 2)
+    #expect(page.entries.first?.path == "/.git/config")
+    #expect(page.entries.allSatisfy { $0.ip == "203.0.113.10" })
+
+    let stats = ApacheLogReader.stats(path: access.path, rangeSeconds: 86_400)
+    #expect(stats.total == 4)
+    #expect(stats.status404 == 2)
+    #expect(stats.status403 == 1)
+    #expect(stats.top404Paths.first?.path == "/.env" || stats.top404Paths.first?.path == "/.git/config")
+    #expect(stats.top404IPs.first?.ip == "203.0.113.10")
+    #expect(stats.top403IPs.first?.ip == "198.51.100.20")
+
+    let error = directory.appendingPathComponent("error.log")
+    let errorBody = """
+    [Tue Dec 29 09:31:00.123456 2026] [core:error] [pid 11] [client 203.0.113.10:99] AH00128: File does not exist: /var/www/html/.env
+    [Tue Dec 29 09:32:00.123456 2026] [authz_core:error] [pid 11] [client 198.51.100.20:77] AH01630: client denied by server configuration: /var/www/admin
+
+    """
+    try errorBody.write(to: error, atomically: true, encoding: .utf8)
+    let errors = ApacheLogReader.page(source: .error, path: error.path, query: "", status: 403, limit: 10)
+    #expect(errors.entries.count == 1)
+    #expect(errors.entries.first?.ip == "198.51.100.20")
+    #expect(errors.entries.first?.path == "/var/www/admin")
+}
+
 @Test func parsesSSHLoginFailures() {
     let failed = "Dec 28 18:19:13 server-grupocaptura sshd[1695270]: Failed password for root from 160.155.16.199 port 41107 ssh2"
     let invalid = "Dec 28 18:19:14 server-grupocaptura sshd[1695270]: Failed password for invalid user admin from 2001:db8::9 port 41107 ssh2"

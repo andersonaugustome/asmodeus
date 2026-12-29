@@ -93,6 +93,7 @@ enum GlobeFilter: String, CaseIterable, Identifiable {
 enum SidebarItem: String, CaseIterable, Identifiable {
     case dashboard = "Globo"
     case feed = "Live Feed"
+    case logs = "Logs"
     case addresses = "IPs"
     case rules = "Regras"
     case signatures = "Assinaturas"
@@ -103,6 +104,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         switch self {
         case .dashboard: "globe.americas.fill"
         case .feed: "waveform.path.ecg"
+        case .logs: "doc.text.magnifyingglass"
         case .addresses: "lock.shield"
         case .rules: "slider.horizontal.3"
         case .signatures: "text.magnifyingglass"

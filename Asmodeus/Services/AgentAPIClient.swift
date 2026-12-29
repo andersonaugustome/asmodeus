@@ -22,6 +22,25 @@ struct AgentAPIClient: Sendable {
         try await get("/v1/metrics?range=86400")
     }
 
+    func apacheLogs(source: ApacheLogSource, query: String, status: Int?, limit: Int = 250) async throws -> ApacheLogPage {
+        var pairs = [
+            ("source", source.rawValue),
+            ("limit", String(limit))
+        ]
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            pairs.append(("q", trimmed))
+        }
+        if let status {
+            pairs.append(("status", String(status)))
+        }
+        return try await get("/v1/logs?\(Self.query(pairs))")
+    }
+
+    func apacheLogStats(range: Int = 86_400) async throws -> ApacheLogStats {
+        try await get("/v1/logs/stats?range=\(range)")
+    }
+
     func bans() async throws -> [BanRecord] {
         try await get("/v1/bans")
     }
@@ -104,6 +123,15 @@ struct AgentAPIClient: Sendable {
         var request = URLRequest(url: components.url!)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         return URLSession.shared.webSocketTask(with: request)
+    }
+
+    private static func query(_ pairs: [(String, String)]) -> String {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+")
+        return pairs.map { key, value in
+            let encoded = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+            return "\(key)=\(encoded)"
+        }.joined(separator: "&")
     }
 
     private func get<T: Decodable>(_ path: String, authorized: Bool = true) async throws -> T {

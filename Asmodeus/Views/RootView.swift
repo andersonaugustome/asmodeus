@@ -29,6 +29,7 @@ struct RootView: View {
         switch model.sidebar {
         case .dashboard: DashboardView()
         case .feed: LiveFeedView()
+        case .logs: LogsView()
         case .addresses: IPManagementView()
         case .rules: RulesEditorView()
         case .signatures: SignaturesView()

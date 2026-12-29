@@ -42,6 +42,27 @@ enum APIServer {
             let range = Int(request.uri.queryParameters["range"].map(String.init) ?? "86400") ?? 86_400
             return try await runtime.metrics(rangeSeconds: min(max(range, 60), 604_800))
         }
+        router.get("/v1/logs") { request, _ -> ApacheLogPage in
+            let sourceRaw = request.uri.queryParameters["source"].map(String.init) ?? ApacheLogSource.access.rawValue
+            guard let source = ApacheLogSource(rawValue: sourceRaw) else {
+                throw HTTPError(.badRequest, message: "source deve ser access ou error")
+            }
+            let query = String((request.uri.queryParameters["q"].map(String.init) ?? "").prefix(200))
+            let status = request.uri.queryParameters["status"].flatMap { Int($0) }
+            if let status, !(100...599).contains(status) {
+                throw HTTPError(.badRequest, message: "status HTTP inválido")
+            }
+            let limit = Int(request.uri.queryParameters["limit"].map(String.init) ?? "\(ApacheLogReader.defaultLimit)") ?? ApacheLogReader.defaultLimit
+            let path = source == .error ? configuration.errorLogPath : configuration.accessLogPath
+            return ApacheLogReader.page(source: source, path: path, query: query, status: status, limit: limit)
+        }
+        router.get("/v1/logs/stats") { request, _ -> ApacheLogStats in
+            let range = Int(request.uri.queryParameters["range"].map(String.init) ?? "86400") ?? 86_400
+            return ApacheLogReader.stats(
+                path: configuration.accessLogPath,
+                rangeSeconds: min(max(range, 60), 604_800)
+            )
+        }
         router.get("/v1/bans") { _, _ -> [BanRecord] in
             try await runtime.listBans()
         }
@@ -196,6 +217,8 @@ extension HealthResponse: ResponseEncodable {}
 extension ServerStatus: ResponseEncodable {}
 extension EventPage: ResponseEncodable {}
 extension MetricsResponse: ResponseEncodable {}
+extension ApacheLogPage: ResponseEncodable {}
+extension ApacheLogStats: ResponseEncodable {}
 extension BanRecord: ResponseEncodable {}
 extension WhitelistEntry: ResponseEncodable {}
 extension CountryAllow: ResponseEncodable {}
